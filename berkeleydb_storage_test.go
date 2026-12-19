@@ -2,66 +2,27 @@ package berkeleydb_storage
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
-	"github.com/storage-lock/go-storage"
-	storage_lock "github.com/storage-lock/go-storage-lock"
-	storage_test_helper "github.com/storage-lock/go-storage-test-helper"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-// TestBerkeleyDBStoragePlaceholder 占位实现的诚实行为测试：
-// 未接入真实 BerkeleyDB 服务端，不可用于分布式锁。
-// Capabilities 声明 ReliableTime + Watch（无 CAS），写操作返回 ErrStorageCapabilityMissing。
-func TestBerkeleyDBStoragePlaceholder(t *testing.T) {
-	ctx := context.Background()
-	s, err := NewBerkeleyDBStorage(ctx)
-	assert.Nil(t, err)
-	assert.NotNil(t, s)
-
-	// GetName 非空
-	assert.Equal(t, StorageName, s.GetName())
-
-	// Capabilities：ReliableTime + Watch，不声明 CAS
-	caps := s.Capabilities()
-	assert.Contains(t, caps, storage.CapabilityReliableTime)
-	assert.NotContains(t, caps, storage.CapabilityCAS)
-
-	// Init / Close 无错
-	assert.Nil(t, s.Init(ctx))
-	assert.Nil(t, s.Close(ctx))
-
-	// GetTime 可用
-	tm, err := s.GetTime(ctx)
-	assert.Nil(t, err)
-	assert.False(t, tm.IsZero())
-
-	info := storage_test_helper.BuildTestLockInformation(t)
-
-	// 写操作诚实返回能力缺失
-	assert.ErrorIs(t, s.CreateWithVersion(ctx, "lock-1", 1, info), storage_lock.ErrStorageCapabilityMissing)
-	assert.ErrorIs(t, s.UpdateWithVersion(ctx, "lock-1", 1, 2, info), storage_lock.ErrStorageCapabilityMissing)
-	assert.ErrorIs(t, s.DeleteWithVersion(ctx, "lock-1", 1, info), storage_lock.ErrStorageCapabilityMissing)
-
-	// Get 返回不存在
-	_, err = s.Get(ctx, "lock-1")
-	assert.ErrorIs(t, err, storage_lock.ErrLockNotFound)
-
-	// List 返回空迭代器
-	it, err := s.List(ctx)
-	assert.Nil(t, err)
-	assert.NotNil(t, it)
-	assert.False(t, it.Next())
+// TestBdbOptionsCheck 校验必填项（不需要真实数据库）。
+func TestBdbOptionsCheck(t *testing.T) {
+	assert.Error(t, NewBerkeleyDBStorageOptions().Check(), "缺少路径应报错")
+	o := NewBerkeleyDBStorageOptions().SetPath("/tmp/x.db")
+	require.NoError(t, o.Check())
+	assert.Equal(t, DefaultBucket, o.Bucket)
 }
 
-// TestBerkeleyDBStorageWatchWiring Watch 接线测试：占位存储的 Watch 应返回轮询通道
-//（Get 恒返回不存在故无通知；cancel 确保后台轮询 goroutine 退出）。
-func TestBerkeleyDBStorageWatchWiring(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	s, err := NewBerkeleyDBStorage(ctx)
-	assert.Nil(t, err)
-	ch, err := s.Watch(ctx, "lock-1")
-	assert.Nil(t, err)
-	assert.NotNil(t, ch)
+// TestBdbOpenCreatesFile 验证打开会创建数据库文件并可用。
+func TestBdbOpenCreatesFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "x.db")
+	s, err := NewBerkeleyDBStorage(context.Background(), NewBerkeleyDBStorageOptions().SetPath(p))
+	require.NoError(t, err)
+	assert.NoError(t, s.Init(context.Background()))
+	assert.NoError(t, s.Close(context.Background()))
+	assert.FileExists(t, p)
 }

@@ -1,6 +1,6 @@
 module github.com/storage-lock/go-berkeleydb-storage
 
-go 1.23
+go 1.26.0
 
 require (
 	github.com/golang-infrastructure/go-iterator v0.0.0-20230524171120-56988a9b127c
@@ -8,6 +8,7 @@ require (
 	github.com/storage-lock/go-storage-lock v0.1.0
 	github.com/storage-lock/go-storage-test-helper v0.0.3
 	github.com/stretchr/testify v1.11.1
+	go.etcd.io/bbolt v1.5.1
 )
 
 require (
@@ -21,5 +22,6 @@ require (
 	github.com/storage-lock/go-events v0.0.5 // indirect
 	github.com/storage-lock/go-storage-events v0.0.6 // indirect
 	github.com/storage-lock/go-utils v0.0.2 // indirect
+	golang.org/x/sys v0.45.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
